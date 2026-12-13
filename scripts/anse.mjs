@@ -1,3 +1,4 @@
+import { stitch } from "./sewing.mjs";
 // Draft in the coordinate system of the 580 × 725 studio portrait.
 // Rows follow the waist, fork, bent knees and stacked fleece over each ankle.
 import { panel, cord } from "./mesh.mjs";
@@ -170,6 +171,15 @@ function cuff(s, a, t) {
 export function anse() {
   for (const s of [-1, 1]) {
     const name = (s > 0 ? "right" : "left") + "_shell";
+    for (const y of [36, 51])
+      stitch("waist_shell", (t) => waist(s, t * 2 * PI, y), 93, 0.0036);
+    stitch(
+      name,
+      (t) => drape(s, mix(1.64, 2.78, t) - 0.112, 60 + 90 * t),
+      36,
+      0.0038,
+    );
+    stitch(name, (t) => cuff(s, 2 * PI * t, 0.77), 65);
     const shade = (x, y, z) => {
       const inner = abs(x - (0.068 - 0.052 * (1 - y)));
       return (

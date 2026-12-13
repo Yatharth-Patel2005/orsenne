@@ -1,3 +1,4 @@
+import { cut, setSleeve, turn, stitch } from "./sewing.mjs";
 import { layer } from "./layers.mjs";
 import { brume } from "./brume.mjs";
 import { cargo } from "./cargo.mjs";
@@ -76,10 +77,15 @@ function top(id) {
   };
   for (const half of [0, 1]) {
     const name = half ? "frontL_shell" : "frontR_shell";
+    const lined = name.replace("shell", "lining");
+    const facing = (fn) => (u, v) => {
+      const [x, y, z] = fn(u, v);
+      return [x * 0.936, y, z * 0.864];
+    };
     // Anchor each fine stitch channel to the curved down panel.
     for (let row = 1; row < (vest ? 4 : 3); row++) {
       for (const back of [false, true]) {
-        const section = row >= 2 && vest ? 0.138 : 0.25;
+        const section = row >= 2 ? 0.138 : 0.25;
         cord(
           name,
           seq(57, (u) => {
@@ -101,23 +107,34 @@ function top(id) {
       0.23 * bell((y - 1.06) / 0.12) -
       0.18 * bell((y - low) / 0.055);
     if (!vest) {
-      panel(name, 78, 99, (u, v) => body((half + u) * 0.5, v), ao);
+      const side = half ? -1 : 1,
+        shell = (a, v) => body(a / tau, v);
+      cut(name, side, shell, 0.434, 0.924, 0.722, ao, 127);
+      cut(lined, side, facing(shell), 0.434, 0.924, 0.722, () => 0.62, 76);
       continue;
     }
     // The edges meet above and below each armhole. Compress the quilting
     // into the binding instead of sealing the side with a solid surface.
     for (const back of [false, true]) {
-      function cut(u, v) {
+      function armEdge(u, v) {
         const radius = 0.098 * sqrt(max(0, 1 - ((v - 0.681) / 0.232) ** 2));
         const w = 0.25 - radius;
         const p = body(half * 0.5 + (back ? 0.5 - w * (1 - u) : w * u), v);
         p[0] *= 1 - 0.032 * bell((back ? u : 1 - u) * 24) * radius * 10;
         return p;
       }
-      panel(name, 51, 126, cut, ao);
+      panel(name, 51, 126, armEdge, ao);
+      panel(lined, 48, 91, facing(armEdge), () => 0.61);
+      panel(name, 72, 4, (u, v) => {
+        const at = back ? 0 : 1,
+          h = 0.449 + 0.464 * u;
+        return armEdge(at, h).map(
+          (x, k) => x * (1 - v) + facing(armEdge)(at, h)[k] * v,
+        );
+      });
       cord(
         name,
-        seq(70, (v) => cut(back ? 0 : 1, 0.449 + 0.464 * v)),
+        seq(70, (v) => armEdge(back ? 0 : 1, 0.449 + 0.464 * v)),
         0.018,
         70,
       );
@@ -134,10 +151,7 @@ function top(id) {
     0.0045,
     152,
   );
-  panel("torso_lining", 104, 2, (u, v) => {
-    const p = hem(u, 1);
-    return [p[0] * (1 - v), p[1] + 0.03 * v, p[2] * (1 - v)];
-  });
+  turn("hem_shell", (u) => hem(u, 1), 152, 0.087);
   // Open standing funnel collar, with a rolled edge and inset lining.
   const collar = (u, v, inside = false) => {
     const a = (u - 0.5) * (tau - 0.064 - 0.19 * v) + PI;
@@ -169,20 +183,22 @@ function top(id) {
       seq(24, (t) => collar(side, t)),
       0.023,
     );
-  panel("torso_lining", 60, 44, (u, v) => {
-    const a = (u - 0.5) * PI;
-    return [
-      0.69 * sin(a) * (1 - 0.5 * v ** 9),
-      low + (1.1 - low) * v,
-      -0.31 * cos(a) + 0.012 * sin(31 * v) + 0.009 * fold(a, v),
-    ];
-  });
+  stitch("neck_shell", (u) => collar(u, 0.88), 136, 0.004);
   const zipper = (t) => {
     const p = body(0, t * 0.973);
     return [0, p[1], p[2] + 0.024];
   };
   for (const side of [-1, 1]) {
     const prefix = side > 0 ? "zipR" : "zipL";
+    stitch(
+      prefix + "_ink",
+      (t) => {
+        const [, y, z] = zipper(t);
+        return [side * 0.033, y, z + 0.011];
+      },
+      102,
+      0.0038,
+    );
     panel(
       prefix + "_ink",
       3,
@@ -286,13 +302,17 @@ function top(id) {
           0.235 * (1 - v) ** 2 + dz * r * 1.17,
         ];
       };
-      panel(
+      setSleeve(
         name + "_shell",
-        76,
-        88,
+        s,
+        (a, v) => body(a / tau, v),
         sleeve,
-        (x, y, z) => 1 - 0.27 * bell((abs(x) - 0.926) / 0.17),
+        0.434,
+        0.924,
+        0.722,
+        0.076,
       );
+      stitch(name + "_shell", (u) => sleeve(u, 0.018), 78, 0.004);
       panel(
         name + "_shell",
         76,

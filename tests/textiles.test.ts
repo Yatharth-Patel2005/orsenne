@@ -33,7 +33,7 @@ test("Each textile has distinct relief and dye data, shared across draws", () =>
     const mat = new T.MeshStandardMaterial();
     finish(mat, tex, fabric);
     assert.equal(mat.bumpMap, tex);
-    assert.equal(mat.toneMapped, false);
+    assert.equal(mat.toneMapped, true);
     tex.dispose();
     mat.dispose();
   }
@@ -80,4 +80,14 @@ test("Dune has open armholes with fabric above and below", async () => {
   assert.equal(hits(0.36), 0);
   assert.ok(hits(0.996) > 0);
   rig.dispose();
+});
+test("Each textile packs normal slopes and varying roughness at full resolution", async () => {
+  const sharp = (await import("sharp")).default;
+  for (const name of ["nylon", "jersey", "satin", "fleece", "twill"]) {
+    const tile = sharp("public/textiles/" + name + ".webp");
+    const { width, height, format } = await tile.metadata();
+    assert.deepEqual([width, height, format], [1024, 1024, "webp"]);
+    const { channels } = await tile.stats();
+    assert.ok(channels.every((c) => c.stdev > 2));
+  }
 });

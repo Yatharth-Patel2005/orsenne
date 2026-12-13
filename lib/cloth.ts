@@ -96,6 +96,47 @@ export class Drape {
           if (side) link(N, 3);
         }
   }
+  private active = new Uint8Array(2 * N).fill(1);
+  private loadScore = 0;
+  get particleCount() {
+    return this.active.reduce((a, b) => a + b, 0);
+  }
+  // Cut the simulation cage to the union of embedded panels. Preserve
+  // original cell ids so neither weights nor seams change as the cloth moves.
+  fit(panels: ReadonlyArray<{ cells: Uint16Array }>) {
+    const occupied = new Uint8Array(N);
+    this.active.fill(0);
+    for (const { cells } of panels)
+      for (const cell of cells) occupied[cell] = 1;
+    for (let c = 0; c < N; c++)
+      if (occupied[c]) for (const d of stride) this.active[c + d] = 1;
+    const links: number[] = [];
+    const pants = find(this.id).category === "Bottoms";
+    for (let i = 0; i < this.links.length; i += 4) {
+      const a = this.links[i],
+        b = this.links[i + 1];
+      if (!this.active[a] || !this.active[b]) continue;
+      const x = this.rest[a],
+        y = this.rest[b];
+      if (this.links[i + 3] === 2 && !this.active[(a + b) / 2]) continue;
+      if (
+        pants &&
+        Math.max(x.y, y.y) < (this.id === "cap" ? 0.08 : 0.46) &&
+        Math.min(x.x, y.x) < 0 &&
+        Math.max(x.x, y.x) >= 0
+      )
+        continue;
+      if (
+        !pants &&
+        Math.max(x.y, y.y) < -0.14 &&
+        Math.min(Math.abs(x.x), Math.abs(y.x)) < 1.03 &&
+        Math.max(Math.abs(x.x), Math.abs(y.x)) >= 1.03
+      )
+        continue;
+      links.push(a, b, this.links[i + 2], this.links[i + 3]);
+    }
+    this.links = links;
+  }
   grip(key: number, point: Vector3) {
     const weights = Float32Array.from(this.nodes, (p) =>
       Math.exp(
@@ -103,6 +144,18 @@ export class Drape {
           3.4 * sq(p.z - point.z),
       ),
     );
+    const lower = find(this.id).category === "Bottoms";
+    for (let i = 0; i < weights.length; i++) {
+      const r = this.rest[i];
+      if (lower && point.y < 0.12 && r.x * point.x < 0) weights[i] *= 0.02;
+      if (
+        !lower &&
+        Math.abs(point.x) > 1.09 &&
+        point.y < 0.1 &&
+        Math.abs(r.x) < 1.03
+      )
+        weights[i] *= 0.085;
+    }
     this.grips.set(key, { point, weights, delta: new Vector3() });
     this.wake();
   }
@@ -112,6 +165,7 @@ export class Drape {
     g.delta.copy(delta).clampLength(0, this.material.reach);
     if (g.point.y < -0.76 && delta.y > 0)
       g.delta.z += Math.sign(g.point.z) * 0.38 * Math.min(1, delta.y / 0.52);
+    g.delta.clampLength(0, this.material.reach);
     this.wake();
   }
   release(key: number) {
@@ -138,6 +192,8 @@ export class Drape {
     speed = clamp(speed, -11, 11);
     if (Math.abs(speed) > 0.01) this.wake();
     if (this.sleeping) return;
+    if (dt < 0.17)
+      this.loadScore = clamp(this.loadScore + (dt > 0.043 ? 1 : -0.5), 0, 18);
     this.residual += clamp(dt, 0, 6 * step);
     while (this.residual >= step && !this.sleeping) {
       this.residual -= step;
@@ -155,6 +211,7 @@ export class Drape {
       air = 1 / (mass * load),
       gravity = -28;
     for (let i = 0; i < 2 * N; i++) {
+      if (!this.active[i]) continue;
       const r = this.rest[i],
         p = this.nodes[i],
         old = this.old[i],
@@ -178,7 +235,9 @@ export class Drape {
           0.32 * Math.sin(27 * this.time + r.y * 11)) *
         speed *
         air;
-      const torque = angular * 0.35 + speed * 4.4 * air,
+      const torque =
+          angular * (0.24 + 0.125 * air) +
+          speed * (3.7 + 0.145 * Math.abs(speed)) * air,
         outward = 0.25 * speed * speed;
       p.x +=
         dx * loss +
@@ -200,9 +259,11 @@ export class Drape {
             f * (0.83 * flutter + 0.065 * speed * speed));
     }
     const stiffness = [stretch, stretch * 0.32, bend, 0.18];
-    for (let pass = 0; pass < 3; pass++) {
+    const passes = this.loadScore > 9 ? 3 : 5;
+    for (let pass = 0; pass < passes; pass++) {
       for (const g of this.grips.values()) {
         for (let i = 0; i < 2 * N; i++) {
+          if (!this.active[i]) continue;
           const w = g.weights[i];
           if (w < 0.002) continue;
           const p = this.nodes[i],
@@ -228,7 +289,7 @@ export class Drape {
         const fa = this.freedom[a],
           fb = this.freedom[b];
         const limit =
-          kind === 0 && length > rest * 1.2 ? 0.92 : stiffness[kind];
+          kind === 0 && length > rest * 1.135 ? 0.96 : stiffness[kind];
         const correction = (limit * (1 - rest / length)) / (fa + fb),
           wa = fa * correction,
           wb = fb * correction;
@@ -247,6 +308,7 @@ export class Drape {
     }
     let residual = 0;
     for (let i = 0; i < 2 * N; i++) {
+      if (!this.active[i]) continue;
       const p = this.nodes[i],
         r = this.rest[i];
       if (Math.abs(p.x) < 0.74 && p.y > -0.91 && p.y < 0.88) {
@@ -267,6 +329,7 @@ export class Drape {
       d = 0.106;
     grid.clear();
     for (let i = 0; i < 2 * N; i++) {
+      if (!this.active[i]) continue;
       const p = this.nodes[i],
         key =
           Math.floor(p.x / d) +

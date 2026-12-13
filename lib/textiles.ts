@@ -107,32 +107,47 @@ export function finish(
 ) {
   m.bumpMap = bump;
   m.bumpScale = fabric === "Satin" ? 0.036 : fabric === "Nylon" ? 0.115 : 0.154;
-  m.toneMapped = false;
-  m.envMapIntensity = fabric === "Satin" ? 0.86 : 0.32;
+  m.toneMapped = true;
+  m.envMapIntensity =
+    fabric === "Satin" ? 0.89 : fabric === "Nylon" ? 0.69 : 0.49;
+  if (m instanceof T.MeshPhysicalMaterial) {
+    m.sheen =
+      fabric === "Fleece"
+        ? 0.58
+        : fabric === "Jersey"
+          ? 0.38
+          : fabric === "Twill"
+            ? 0.26
+            : 0.13;
+    m.sheenColor.copy(m.color).lerp(new T.Color(0.28, 0.26, 0.25), 0.38);
+    m.sheenRoughness = fabric === "Satin" ? 0.39 : 0.84;
+    m.specularIntensity =
+      fabric === "Satin" ? 0.88 : fabric === "Nylon" ? 0.64 : 0.29;
+  }
   m.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <color_fragment>",
         `
-   #include <color_fragment>
-   vec2 fibre = texture2D(bumpMap, vBumpMapUv).gb - 0.5;
-   diffuseColor.rgb *= 1.0 + fibre.x * 0.56 + fibre.y * 0.115;
-  `,
+        #include <color_fragment>
+        vec2 yarn = texture2D(bumpMap, vBumpMapUv).gb - 0.5;
+        diffuseColor.rgb *= 1.0 + yarn.x * 0.48 + yarn.y * 0.16;
+        if (!gl_FrontFacing) diffuseColor.rgb *= 0.59;
+      `,
       )
       .replace(
-        "#include <opaque_fragment>",
+        "#include <normal_fragment_maps>",
         `
-   // Indirect, soft bounce inside a studio cyclorama. Keep the key light
-   // and shadow map; reduce dielectric glints on the rough cotton nap.
-   float nap = smoothstep(0.48, 0.95, roughnessFactor);
-   float grazing = pow(1.0 - saturate(abs(dot(normal, geometryViewDir))), 3.0);
-   outgoingLight = 0.87 * totalDiffuse + diffuseColor.rgb * (0.245 + nap * 0.14 * grazing)
-                  + totalSpecular * mix(0.84, 0.17, nap);
-   if (!gl_FrontFacing) outgoingLight *= 0.53;
-   #include <opaque_fragment>
-  `,
+        #ifdef USE_NORMALMAP_TANGENTSPACE
+          vec2 slope = texture2D(normalMap,vNormalMapUv).rb * 2.0 - 1.0;
+          vec3 fibreN = vec3(slope * normalScale, sqrt(max(0.01,1.0-dot(slope,slope))));
+          normal = normalize(tbn * fibreN);
+        #else
+          #include <normal_fragment_maps>
+        #endif
+      `,
       );
   };
-  m.customProgramCacheKey = () => "orsenne-fibre-1";
+  m.customProgramCacheKey = () => "orsenne-weave-2";
   m.needsUpdate = true;
 }

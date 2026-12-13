@@ -345,3 +345,29 @@ test("Orme clears the Cap fly in the fitting room", async () => {
   top.dispose();
   bottom.dispose();
 });
+test("All cuts use a fitted cage, normalized transfer and recover after a pulled reversal", async () => {
+  const counts = new Set<number>();
+  for (const { id, category } of products) {
+    const { rig } = await load(id);
+    const c = rig.fabric;
+    counts.add(c.particleCount);
+    assert.ok(c.particleCount > 100 && c.particleCount < c.nodes.length, id);
+    for (const { weights, cells } of rig.pieces)
+      for (let i = 0; i < cells.length; i++) {
+        let sum = 0;
+        for (let k = 0; k < 8; k++) sum += weights[i * 8 + k];
+        assert.ok(Math.abs(sum - 1) < 1e-5, id);
+      }
+    c.grip(77, category === "Bottoms" ? v(0.47, -0.7) : v(0.83, -0.52));
+    c.pull(77, v(0.7, 0.7, 0.4));
+    tick(c, 10, 9);
+    c.release(77);
+    tick(c, 9, -10);
+    const max = Math.max(...c.nodes.map((p, k) => p.distanceTo(c.rest[k])));
+    assert.ok(max > 0.03 && max < 1, id + " excursion " + max);
+    tick(c, 250);
+    assert.ok(c.sleeping && c.nodes.every((p, k) => p.equals(c.rest[k])), id);
+    rig.dispose();
+  }
+  assert.ok(counts.size > 6);
+});

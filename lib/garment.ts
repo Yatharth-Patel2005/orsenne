@@ -35,9 +35,10 @@ function skin(mesh: T.Mesh) {
       z = position.getZ(i);
     cells[i] = bind(x, y, z, weights, i * 8);
     crease[i] =
-      Math.sin(37 * y + 9 * x + Math.sin(8 * x) * 1.6) *
-      Math.sin(12 * x + 7 * y) *
-      clamp(z * 3, -1, 1);
+      Math.sin(29 * y + 9 * x + Math.sin(6 * x + 3 * y + z) * 1.35) *
+      Math.sin(8 * x + 5 * y + z) *
+      clamp(z * 3, -1, 1) *
+      (isSlider || name.startsWith("zip") ? 0.08 : 1);
   }
   return { mesh, geo, position, rest, cells, weights, crease, name, isSlider };
 }
@@ -156,6 +157,7 @@ export class Garment {
         this.baseDepth = center.z;
       }
     });
+    this.fabric.fit(this.pieces);
     this.track.sort((a, b) => a.y - b.y);
     if (id === "brume")
       for (const s of [-1, 1])
@@ -205,7 +207,8 @@ export class Garment {
       // Compressive strain drives the smaller folds between particles.
       field[j * 4 + 3] =
         j % N >= W
-          ? clamp(spacing - (n.y - nodes[j - W].y), 0, 0.09) * 0.44
+          ? clamp(spacing - (n.y - nodes[j - W].y), 0, 0.075) *
+            (this.fabric.fabric === "Jersey" ? 0.295 : 0.192)
           : 0;
     }
     const slider = this.slider,

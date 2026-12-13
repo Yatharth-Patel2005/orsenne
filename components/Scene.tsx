@@ -2,7 +2,7 @@
 import * as T from "three";
 import { Canvas, useThree, useFrame } from "@react-three/fiber";
 import { OrbitControls, useGLTF } from "@react-three/drei";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { EXRLoader } from "three/examples/jsm/loaders/EXRLoader.js";
 import {
   useEffect,
   useLayoutEffect,
@@ -86,7 +86,15 @@ function Garment({
     const shells: T.MeshStandardMaterial[] = [];
     clone.traverse((n) => {
       if (!(n instanceof T.Mesh) || !n.name.endsWith("_shell")) return;
-      const m = n.material as T.MeshStandardMaterial;
+      if (!(n.material instanceof T.MeshPhysicalMaterial)) {
+        const physical = new T.MeshPhysicalMaterial();
+        T.MeshStandardMaterial.prototype.copy.call(physical, n.material);
+        physical.defines = { STANDARD: "", PHYSICAL: "" };
+        n.material.dispose();
+        n.material = physical;
+      }
+      const m = n.material as T.MeshPhysicalMaterial;
+      m.normalMap = m.roughnessMap = null;
       shells.push(m);
       m.color.set(shades[design.color]);
       m.roughness = roughness[design.fabric];
@@ -94,6 +102,24 @@ function Garment({
       m.map = null;
       finish(m, bump, design.fabric);
     });
+    const detail = new T.TextureLoader().load(
+      "/textiles/" + design.fabric.toLowerCase() + ".webp",
+      (tile) => {
+        if (stale) return;
+        tile.wrapS = tile.wrapT = T.RepeatWrapping;
+        tile.channel = 1;
+        tile.flipY = false;
+        tile.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
+        tile.needsUpdate = true;
+        for (const m of shells) {
+          m.normalMap = m.roughnessMap = tile;
+          m.roughness = Math.min(1, roughness[design.fabric] * 1.08);
+          m.normalScale.setScalar(design.fabric === "Fleece" ? 0.52 : 0.66);
+          m.needsUpdate = true;
+        }
+        invalidate();
+      },
+    );
     if (design.pattern !== "Solid" || design.print)
       clothMap(design).then((c) => {
         if (stale) return;
@@ -113,6 +139,7 @@ function Garment({
       stale = true;
       map?.dispose();
       bump.dispose();
+      detail.dispose();
     };
   }, [clone, design, invalidate]);
   useEffect(
@@ -175,15 +202,16 @@ function Stand({ design, outfit, pose = 0 }: SceneProps) {
 function Reflections() {
   const { scene, gl, invalidate } = useThree();
   useEffect(() => {
-    const studio = new RoomEnvironment(),
-      gen = new T.PMREMGenerator(gl);
-    const env = gen.fromScene(studio, 0.035);
-    scene.environment = env.texture;
-    scene.environmentIntensity = 0.43;
-    invalidate();
-    gen.dispose();
-    studio.dispose();
+    let gone = false;
+    const env = new EXRLoader().load("/textiles/studio.exr", (map) => {
+      if (gone) return;
+      map.mapping = T.EquirectangularReflectionMapping;
+      scene.environment = map;
+      scene.environmentIntensity = 0.69;
+      invalidate();
+    });
     return () => {
+      gone = true;
       scene.environment = null;
       env.dispose();
     };
@@ -224,7 +252,16 @@ function Display(props: SceneProps) {
 function AdaptiveQuality() {
   const set = useThree((s) => s.setDpr),
     slow = useRef(0);
+  const restore = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(restore.current), []);
   useFrame((state, dt) => {
+    if (state.viewport.dpr < state.viewport.initialDpr) {
+      clearTimeout(restore.current);
+      restore.current = setTimeout(() => {
+        set(state.viewport.initialDpr);
+        state.invalidate();
+      }, 285);
+    }
     if (dt < 0.25 && dt > 0.041) slow.current++;
     else slow.current = Math.max(0, slow.current - 1);
     if (slow.current > 9 && state.viewport.dpr > 1) {
@@ -241,15 +278,15 @@ export default function Scene(props: SceneProps) {
   const mood = moods[props.light ?? 0];
   return (
     <Canvas
-      shadows={!lite}
+      shadows="soft"
       dpr={[1, lite ? 1.2 : 1.8]}
       frameloop="demand"
       gl={{
         alpha: true,
         antialias: true,
         powerPreference: "low-power",
-        toneMapping: T.ACESFilmicToneMapping,
-        toneMappingExposure: 1.05,
+        toneMapping: T.NeutralToneMapping,
+        toneMappingExposure: 1.04,
       }}
       orthographic={!props.outfit}
       camera={
@@ -263,14 +300,15 @@ export default function Scene(props: SceneProps) {
         })
       }
     >
-      <hemisphereLight intensity={0.65} groundColor="#777888" />
+      <hemisphereLight intensity={0.84} groundColor="#777888" />
       <directionalLight
         color={mood.key}
         position={[-3, 5, 3]}
-        intensity={2.65}
-        castShadow={!lite}
-        shadow-mapSize={[1024, 1024]}
-        shadow-normalBias={0.013}
+        intensity={3.08}
+        castShadow
+        shadow-mapSize={lite ? [1024, 1024] : [2048, 2048]}
+        shadow-bias={-0.00015}
+        shadow-normalBias={0.0065}
         shadow-camera-left={-2.3}
         shadow-camera-right={2.3}
         shadow-camera-bottom={-2.3}
@@ -281,7 +319,7 @@ export default function Scene(props: SceneProps) {
         color={mood.rim}
         intensity={3.6}
       />
-      <directionalLight position={[4, 1, 2]} intensity={0.64} />
+      <directionalLight position={[4, 1, 2]} intensity={0.72} />
       <Reflections />
       <Suspense fallback={null}>
         {props.outfit ? (

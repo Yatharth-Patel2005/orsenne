@@ -1,3 +1,4 @@
+import { cut, setSleeve, turn, stitch } from "./sewing.mjs";
 import { panel, cord } from "./mesh.mjs";
 const { abs, sin, cos, PI, max, min, exp, sqrt } = Math,
   tau = 2 * PI;
@@ -46,8 +47,12 @@ function hood() {
     const s = sin(a),
       c = cos(a);
     const y = mix(
-      0.852 + 0.169 * c - 0.175 * c * c,
-      1.183 - 0.286 * c + 0.047 * sin(2 * a) - 0.042 * sin(a),
+      0.76 + 0.27 * c - 0.224 * c * c,
+      1.164 -
+        0.255 * c -
+        0.114 * max(0, -c) ** 2 +
+        0.047 * sin(2 * a) -
+        0.042 * sin(a),
       t,
     );
     const fold =
@@ -60,13 +65,27 @@ function hood() {
       0.114 * t +
       fold +
       0.048 * sin(12 * t + 1.4 * c);
-    const z = 0.525 + 0.113 * sin(PI * t) + 0.033 * t + fold;
+    const z =
+      0.451 +
+      0.114 * sin(PI * t) +
+      0.068 * t +
+      fold +
+      0.034 * cos(4 * a + 8 * t);
     return [
       s * w + 0.022 * sin(t * 4),
       y + 0.064 * sin(PI * t) * cos(3 * a + 1),
-      c * z - 0.12 + 0.114 * c + 0.058 * sin(t * 5) * sin(a * 2) ** 2,
+      c * z - 0.06 + 0.029 * c + 0.058 * sin(t * 5) * sin(a * 2) ** 2,
     ];
   }
+  cord(
+    "neck_shell",
+    seq(58, (t) => edge(PI, t)),
+    0.008,
+    58,
+  );
+  for (const d of [-0.031, 0.031])
+    stitch("neck_shell", (t) => edge(PI + d, t), 48);
+  stitch("neck_shell", (u) => edge(u * tau, 0.913), 145);
   for (const v of [0.09, 0.936])
     cord(
       "neck_shell",
@@ -114,6 +133,18 @@ function hood() {
       mix(start[2] + 0.021, 0.56, t) + 0.044 * sin(PI * t),
     ];
     cord(name + "_ink", seq(24, cordPath), 0.014, 42);
+    for (const d of [0, PI])
+      cord(
+        name + "_ink",
+        seq(176, (t) => {
+          const p = cordPath(t);
+          p[0] += 0.013 * cos(t * 137 + d);
+          p[2] += 0.013 * sin(t * 137 + d);
+          return p;
+        }),
+        0.0035,
+        176,
+      );
     const p = cordPath(1);
     cord(
       name + "_metal",
@@ -134,7 +165,8 @@ function hood() {
   }
 }
 export function brume() {
-  panel("torso_shell", 124, 98, (u, v) => chest(u * tau, v));
+  const scye = [0.48, 0.923, 0.718];
+  for (const side of [-1, 1]) cut("torso_shell", side, chest, ...scye);
   const hem = (u, v) => {
     const a = u * tau,
       p = chest(a, 0),
@@ -163,6 +195,9 @@ export function brume() {
     return p;
   };
   panel("torso_shell", 60, 32, pocket, () => 0.978);
+  for (const u of [0.043, 0.957])
+    stitch("torso_shell", (v) => pocket(u, v), 36, 0.004);
+  stitch("torso_shell", (u) => pocket(u, 0.956), 43);
   for (const u of [0, 0.022, 0.978, 1])
     cord(
       "torso_shell",
@@ -189,9 +224,9 @@ export function brume() {
         0.029 * cos(3 * a + 6 * t);
       const fold = (p, w) => bell((sweep - p) / w);
       const r =
-        (0.266 +
+        (0.242 +
           0.093 * t +
-          0.051 * bell((t - 0.264) * 4) -
+          0.034 * bell((t - 0.264) * 4) -
           0.045 * bell(t * 21) +
           0.01 * sin(a * 7 + t * 8) +
           0.035 * fold(0.132, 0.054) -
@@ -201,14 +236,14 @@ export function brume() {
           0.014 * sin(4 * a + 3 * t)) *
         cap;
       const x =
-        1.294 + 0.067 * sin(PI * t) - 0.609 * t * t + 0.026 * sin(t * 7 + s);
+        1.271 + 0.067 * sin(PI * t) - 0.502 * t * t + 0.026 * sin(t * 7 + s);
       return [
         s * x + r * sin(a),
         -1.15 + 2.028 * t + 0.27 * r * s * sin(a),
         0.194 * (1 - t) ** 2 + r * 1.09 * cos(a),
       ];
     };
-    panel(name, 72, 81, (u, v) => sleeve(tau * u, v));
+    setSleeve(name, s, chest, (u, t) => sleeve(tau * u, t), ...scye, 0.009);
     const cuff = (u, v) => {
       const a = tau * u,
         p = sleeve(a, 0),
@@ -220,6 +255,8 @@ export function brume() {
       ];
     };
     panel(name, 104, 10, cuff, () => 0.81, true);
+    turn(name, (u) => cuff(u, 1), 104, 0.017);
+    stitch(name, (u) => cuff(u, 0.12), 56);
     cord(
       name,
       seq(96, (u) => cuff(u, 0.06)),

@@ -14,6 +14,12 @@ sc.render.image_settings.color_mode='RGBA'
 sc.render.filepath='/tmp/orsenne/'+item+'.png'
 sc.world=bpy.data.worlds.new("Studio")
 sc.world.color=(.17,.18,.21)
+sc.world.use_nodes=True
+world=sc.world.node_tree
+env=world.nodes.new("ShaderNodeTexEnvironment")
+env.image=bpy.data.images.load(bpy.path.abspath("public/textiles/studio.exr"))
+world.links.new(env.outputs[0],world.nodes.get("Background").inputs[0])
+world.nodes.get("Background").inputs[1].default_value=.41
 sc.view_settings.view_transform='AgX'
 sc.view_settings.look='AgX - Medium High Contrast'
 bpy.ops.import_scene.gltf(filepath='/tmp/orsenne/'+item+'.glb')

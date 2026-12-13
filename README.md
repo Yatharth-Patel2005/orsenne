@@ -24,9 +24,9 @@ Each part has a construction group and material role separated by an underscore.
 
 The campaign opens a full-screen 3D garment study. The product view and Atelier use the same controls. Spin the body or the empty surround. Grab a sleeve, cuff, collar or hem directly. Hold the body before pulling or use Shift and drag. Two edges can be pulled at once. Start one finger at the centre to pinch zoom. Tap a pocket, double-tap a surface or use the wheel to inspect. Drag the visible slider on Serein, Vol and Dune or either cord on Brume. With the canvas focused, use arrows to turn, plus and minus to zoom, Z to toggle compatible zippers and Home to reset.
 
-The reduced position-based solver advances in 1/90 second steps with a six-step catch-up limit. Trilinear binding moves the detailed mesh and its trims together. Rendering stops after motion settles. React Three Fiber uses an orthographic garment camera, generated reflections and adaptive pixel density. The software depth renderer shares the solver, reduces resolution during gestures and omits real-time shadows. Still renders cover loading and decoder failures.
+The reduced position-based solver advances in 1/90 second steps with a six-step catch-up limit. Trilinear binding moves the detailed mesh and its trims together. Rendering stops after motion settles. React Three Fiber uses an orthographic garment camera, studio HDR reflections and adaptive pixel density. The software depth renderer shares the solver, reduces resolution during gestures and adds short contact shadows to detailed views. Still renders cover loading and decoder failures.
 
-The models support transient folds and limited particle contact. Display forms lack the sewn interiors required for inside-out manipulation and full layer collision. The mannequin remains an outfit and pose preview. See [the audit](docs/garment-audit.md) for the trade-offs.
+The models support transient folds and limited particle contact. Display forms lack the sewn interiors required for inside-out manipulation and full layer collision. The mannequin remains an outfit and pose preview. See [the updated garment review](docs/garment-realism.md) and [the audit](docs/garment-audit.md) for the trade-offs.
 
 ## Acceptance checks
 

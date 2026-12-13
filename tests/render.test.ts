@@ -14,7 +14,7 @@ for (const p of products)
     p.id + " decodes, shades, rotates, zooms and separates reversibly",
     async () => {
       const file = await readFile("public/models/" + p.id + ".glb");
-      assert.ok(file.byteLength < 1024 * 1024);
+      assert.ok(file.byteLength < 1.75 * 1024 * 1024);
       const { scene, parser } = await new GLTFLoader()
         .setMeshoptDecoder(MeshoptDecoder)
         .parseAsync(

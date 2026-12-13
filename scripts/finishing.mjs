@@ -1,3 +1,4 @@
+import { turn, stitch } from "./sewing.mjs";
 import * as T from "three";
 import { add, panel, cord } from "./mesh.mjs";
 export function stud(name, p, r = 0.028) {
@@ -22,6 +23,8 @@ export function patch(name, point) {
     return p;
   };
   panel(name, 24, 28, fn, () => 0.94);
+  for (const u of [0.05, 0.95]) stitch(name, (v) => fn(u, v), 22);
+  stitch(name, (u) => fn(u, 0.88), 23);
   for (const u of [0.025, 0.975])
     cord(
       name,
@@ -45,9 +48,9 @@ export function spreadCollar(width = 1) {
         s *
           width *
           (Math.sin(a) * (0.345 + 0.163 * v) + 0.202 * v * (1 - u) ** 6),
-        1.222 -
+        1.182 -
           0.118 * Math.cos(a) -
-          v * (0.145 + 0.119 * Math.cos(a) + 0.055 * (1 - u) ** 7),
+          v * (0.177 + 0.122 * Math.cos(a) + 0.055 * (1 - u) ** 7),
         Math.cos(a) * (0.315 + 0.138 * v) + 0.015 * v + 0.012 * Math.sin(3 * a),
       ];
     };
@@ -63,6 +66,8 @@ export function spreadCollar(width = 1) {
       s < 0,
     );
     panel("neck_shell", 54, 13, fold, () => 0.98, s > 0);
+    stitch("neck_shell", (u) => fold(u, 0.895), 59);
+    turn("neck_shell", (u) => fold(u, 1), 60, 0.024);
     for (const t of [0.96, 1])
       cord(
         "neck_shell",

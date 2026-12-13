@@ -1,3 +1,4 @@
+import { turn, stitch } from "./sewing.mjs";
 import { patch, spreadCollar, stud } from "./finishing.mjs";
 import { panel, cord, logo } from "./mesh.mjs";
 const { sin, cos, PI, abs, sqrt, exp, max, min } = Math;
@@ -20,7 +21,11 @@ function tension(x, v, face) {
     );
   };
   const u = abs(x);
-  const grain = x + 0.046 * sin(v * 5 + 3 * x) + 0.075 * v * v * s;
+  const grain =
+    x +
+    0.065 * s * cos(3.4 * v + x) +
+    0.046 * sin(v * 5 + 3 * x) +
+    0.075 * v * v * s;
   const falls =
     0.018 * sin(10 * grain - 0.8 * s) +
     0.008 * sin(19 * grain + v * 6) +
@@ -65,7 +70,7 @@ function tension(x, v, face) {
     underarm +
     neck +
     pockets * (face > 0 ? 0.86 : 0.34) * ease(v * 10) +
-    0.014 * sin(28 * v - 6 * x + sin(8 * x)) * bell((v - 0.18) / 0.2)
+    0.014 * sin(28 * v + 1.6 * s - 6 * x + sin(8 * x)) * bell((v - 0.18) / 0.2)
   );
 }
 export function jersey(id = "rive") {
@@ -81,9 +86,9 @@ export function jersey(id = "rive") {
       rise = clamp((v - armhole) / (1 - armhole));
     const top =
       1.197 -
-      0.307 * u ** 1.9 -
-      0.078 * u ** 12 -
-      (face > 0 ? 0.218 : 0.063) * neck;
+      0.277 * u ** 1.78 -
+      0.068 * u ** 9 -
+      (face > 0 ? 0.228 : 0.068) * neck;
     const hem =
       (pocket ? -1.182 : -1.32) +
       (base ? 0.123 : 0.025) * u ** 3 +
@@ -101,10 +106,10 @@ export function jersey(id = "rive") {
     const w =
       (polo ? 0.814 : pocket ? 0.992 : 0.943) +
       0.061 * sin(PI * v) +
-      0.107 * rise ** 2 -
+      0.066 * rise ** 2 -
       (base ? 0.044 : 0.012) * bell((v - 0.136) / 0.123) +
       0.014 * cos(26 * v + x * 4) * bell((v - 0.16) / 0.24);
-    const arm = 0.262 * sin(PI * rise) ** 1.24;
+    const arm = 0.288 * sin(PI * rise) ** 1.24;
     const depth =
       (0.357 + 0.044 * sin(PI * v) + slack) *
         sqrt(max(0, 1 - u ** 5)) *
@@ -135,7 +140,10 @@ export function jersey(id = "rive") {
       return p;
     };
     panel("hem_shell", 120, 5, band, () => 0.985, face < 0);
-    for (const v of [0.04, 0.82, 0.99])
+    turn("hem_shell", (u) => band(u, 0), 120, 0.025);
+    for (const v of [0.68, 0.88])
+      stitch("hem_shell", (u) => band(u, v), 94, 0.0029);
+    for (const v of [0.04])
       cord(
         "hem_shell",
         points(120, (u) => band(u, v)),
@@ -159,7 +167,20 @@ export function jersey(id = "rive") {
       (x, y, z) => 0.88 + 0.105 * cos(328 * x + 112 * z),
       face < 0,
     );
-    for (const v of [0, 0.09, 1])
+    turn("neck_shell", (u) => collar(u, 1), 115, 0.046);
+    panel(
+      "neck_shell",
+      115,
+      8,
+      (u, v) => {
+        const p = collar(u, v);
+        return [p[0] * 0.954, p[1], p[2] * 0.954];
+      },
+      () => 0.68,
+      face > 0,
+    );
+    stitch("neck_shell", (u) => collar(u, 0.19), 49, 0.0038);
+    for (const v of [0, 1])
       cord(
         "neck_shell",
         points(86, (u) => collar(u, v)),
@@ -218,14 +239,14 @@ export function jersey(id = "rive") {
         mix(
           ring[0],
           side *
-            ((polo ? 1.064 : 1.216) - ((polo ? 0.256 : 0.296) + ripple) * c),
+            ((polo ? 1.064 : 1.216) - ((polo ? 0.256 : 0.282) + ripple) * c),
           v,
         ) +
-          side * 0.042 * flare * (1 - c) -
+          side * 0.026 * flare * (1 - c) -
           side * 0.026 * flare * c,
         mix(
           ring[1],
-          (polo ? -0.011 : pocket ? -0.184 : -0.381) -
+          (polo ? -0.011 : pocket ? -0.184 : -0.331) -
             (polo ? 0.063 : 0.103) * c +
             0.021 * sin(3 * a + side),
           v,
@@ -234,14 +255,16 @@ export function jersey(id = "rive") {
           0.026 * sin(5 * a + side) * flare,
         mix(ring[2], 0.052 + (0.253 + ripple) * t, v) +
           flare *
-            (t * 0.041 +
+            (t * 0.037 +
               pinch +
               0.012 * sin(14 * v + 4 * a) +
               0.009 * sin(9 * a + 2.5 * v)),
       ];
     }
     panel(name, 84, 53, sleeve, undefined, side > 0);
-    for (const v of [0.005, 0.91, 0.927, 1])
+    stitch(name, (u) => sleeve(u, 0.94), 77);
+    stitch(name, (u) => sleeve(u, 0.91), 77);
+    for (const v of [0.005, 1])
       cord(
         name,
         points(84, (u) => sleeve(u, v)),

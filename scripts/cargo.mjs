@@ -1,3 +1,4 @@
+import { turn, stitch } from "./sewing.mjs";
 import { panel, cord, block } from "./mesh.mjs";
 const { abs, cos, sin, PI, sqrt, exp, max, min } = Math;
 const TAU = 2 * PI,
@@ -115,6 +116,21 @@ export function cargo(id = "lande") {
       ];
     };
     panel("waist_shell", 108, 7, waistband, () => 0.94, s < 0);
+    turn("waist_shell", (u) => waistband(u, 1), 108, 0.056);
+    for (const v of [0.171, 0.823])
+      stitch("waist_" + thread, (u) => waistband(u, v), 85, 0.0035);
+    stitch(
+      part.replace("shell", thread),
+      (u) => leg(TAU * u, 0.967),
+      82,
+      0.0035,
+    );
+    if (denim || pleat)
+      stitch(
+        part.replace("shell", thread),
+        (t) => leg(0.154 + 0.15 * t, 0.009 + 0.217 * t),
+        31,
+      );
     for (const t of [0.07, 0.94])
       cord(
         "waist_shell",
@@ -169,6 +185,12 @@ export function cargo(id = "lande") {
       );
     const welt = (t) => leg(1.41 + t * 1.21, 0.009 + 0.16 * t);
     cord(part, seq(32, welt), 0.012, 32);
+    stitch(
+      part.replace("shell", thread),
+      (t) => leg(1.33 + t * 1.21, 0.009 + 0.16 * t),
+      36,
+      0.0039,
+    );
     if (denim) {
       for (const t of [0.04, 0.88]) {
         const p = welt(t);
@@ -205,6 +227,9 @@ export function cargo(id = "lande") {
         return p;
       }
       panel(part, 35, 30, pocket, () => 0.96, s > 0);
+      stitch(part, (u) => pocket(u, 0.182, true), 32, 0.0038);
+      for (const x of [0.052, 0.946])
+        stitch(part, (v) => pocket(x, 0.23 + 0.73 * v), 29);
       panel(
         part,
         35,

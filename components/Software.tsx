@@ -25,6 +25,28 @@ async function model(id: string) {
   }
   return (await cache.get(id))!.clone();
 }
+const tiles = new Map<string, Promise<Uint8ClampedArray | undefined>>();
+function relief(d?: Design) {
+  if (!d) return;
+  if (!tiles.has(d.fabric)) {
+    const img = new Image();
+    img.src = "/textiles/" + d.fabric.toLowerCase() + ".webp";
+    tiles.set(
+      d.fabric,
+      img
+        .decode()
+        .then(() => {
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 1024;
+          const ctx = canvas.getContext("2d")!;
+          ctx.drawImage(img, 0, 0);
+          return ctx.getImageData(0, 0, 1024, 1024).data;
+        })
+        .catch(() => undefined),
+    );
+  }
+  return tiles.get(d.fabric);
+}
 async function texture(d?: Design) {
   if (!d || (!d.print && d.pattern === "Solid")) return;
   const c = await clothMap(d);
@@ -111,18 +133,25 @@ function mount(
       previous = next;
       if (rig) rig.fabric.fabric = next.design.fabric;
       const token = ++revision;
-      Promise.all([texture(next.design), texture(next.outfit)])
-        .then(([a, b]) => {
+      Promise.all([
+        texture(next.design),
+        texture(next.outfit),
+        relief(next.design),
+        relief(next.outfit),
+      ])
+        .then(([a, b, topDetail, bottomDetail]) => {
           if (token !== revision) return;
           for (const p of top)
             if (p.design) {
               p.design = next.design;
               p.pixels = a;
+              p.detail = topDetail;
             }
           for (const p of bottom)
             if (p.design) {
               p.design = next.outfit;
               p.pixels = b;
+              p.detail = bottomDetail;
             }
           controls.schedule();
         })

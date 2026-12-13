@@ -6,6 +6,7 @@ import { magnification } from "./handling";
 import { moods, roughness } from "./atelier";
 import { fibres, setGrain } from "./textiles";
 type Surface = {
+  detail?: Uint8Array | Uint8ClampedArray;
   coords?: Float32Array;
   mesh: T.Mesh;
   design?: Design;
@@ -45,6 +46,7 @@ export function draw(
   const tone = moods[light].tone;
   const pt = new T.Vector3(),
     norm = new T.Vector3();
+  const roll = (v: number) => (v < 222 ? v : 222 + 33 * (1 - 33 / (v - 189)));
   for (const part of parts) {
     const { mesh, design, pixels } = part;
     if (design) setGrain(mesh);
@@ -64,6 +66,8 @@ export function draw(
       : ((mesh.material as T.MeshStandardMaterial).roughness ?? 0.52);
     const coords = (part.coords ??= new Float32Array(pos.count * 9));
     const tile = design ? fibres(design.fabric) : undefined;
+    const detailMix = Math.min(1, scale / 910),
+      detail = part.detail;
     const soft = 1 - Math.max(0, Math.max(rgb.r, rgb.g, rgb.b) - 142) / 430;
     for (let i = 0, j = 0; i < pos.count; i++, j += 9) {
       pt.fromBufferAttribute(pos, i).applyMatrix4(transform);
@@ -77,12 +81,12 @@ export function draw(
       coords[j + 2] = pt.z;
       const occlusion = Math.sqrt(attr.color?.getX(i) ?? 1);
       const bounced =
-        0.606 +
-        0.49 * diffuse +
-        0.384 * rim +
+        0.56 +
+        0.593 * diffuse +
+        0.335 * rim +
         0.075 * y +
         0.125 * Math.max(0, x);
-      const scatter = 0.108 * Math.pow(1 - Math.abs(z), 3) * rough;
+      const scatter = 0.176 * Math.pow(1 - Math.abs(z), 3) * rough;
       coords[j + 3] = (bounced + scatter) * occlusion;
       coords[j + 4] =
         (Math.pow(gloss, 12 + 50 * (1 - rough)) + 0.66 * Math.pow(rim, 8)) *
@@ -91,8 +95,8 @@ export function draw(
           soft *
           occlusion +
         (tile
-          ? 5.8 * scatter +
-            5.1 *
+          ? (27 + 22 * soft) * scatter +
+            10.7 *
               Math.pow(Math.max(0, 0.74 * x + 0.62 * y + 0.22 * z), 6) *
               occlusion
           : 0);
@@ -148,20 +152,69 @@ export function draw(
             blue = pixels[loc + 2];
           }
           if (tile) {
-            const tx =
-              Math.floor(u * v[a + 7] + q * v[b + 7] + r * v[c + 7]) & 255;
-            const ty =
-              Math.floor(u * v[a + 8] + q * v[b + 8] + r * v[c + 8]) & 255;
-            const p = (ty * 256 + tx) * 4;
+            const tx = u * v[a + 7] + q * v[b + 7] + r * v[c + 7];
+            const ty = u * v[a + 8] + q * v[b + 8] + r * v[c + 8];
+            const p =
+              ((Math.floor(ty) & 255) * 256 + (Math.floor(tx) & 255)) * 4;
+            if (detail) {
+              const k =
+                ((Math.floor(ty * 4) & 1023) * 1024 +
+                  (Math.floor(tx * 4) & 1023)) *
+                4;
+              shade *=
+                1 +
+                detailMix *
+                  ((detail[k + 2] - 128) * 0.00132 -
+                    (detail[k] - 128) * 0.00116);
+              spec *= 1 + detailMix * (225 - detail[k + 1]) * 0.004;
+            }
             shade *=
-              1 + (tile[p + 1] - 128) * 0.00072 + (tile[p + 2] - 128) * 0.00017;
-            spec += (tile[p] - 128) * 0.046 * shade;
+              1 + (tile[p + 1] - 128) * 0.00058 + (tile[p + 2] - 128) * 0.00017;
+            spec += (tile[p] - 128) * 0.039 * shade;
           }
-          out[offset * 4] = (red * shade + spec) * tone[0];
-          out[offset * 4 + 1] = (green * shade + spec) * tone[1];
-          out[offset * 4 + 2] = (blue * shade + spec) * tone[2];
+          out[offset * 4] = roll((red * shade + spec) * tone[0]);
+          out[offset * 4 + 1] = roll((green * shade + spec) * tone[1]);
+          out[offset * 4 + 2] = roll((blue * shade + spec) * tone[2]);
           out[offset * 4 + 3] = 255;
         }
+      }
+    }
+  }
+  // Soft, short-range contact shadows for fine trims on the software path.
+  // Sample a fan toward the key light in the completed orthographic z-buffer.
+  if (Math.max(w, h) > 700) {
+    const rays = [
+      [-0.86, -0.51],
+      [-0.65, -0.76],
+      [-0.38, -0.925],
+    ];
+    const taps = rays.flatMap(([a, b]) =>
+      [0.006, 0.015, 0.034, 0.069, 0.124].map((t) => {
+        const dx = Math.round(t * scale * a),
+          dy = Math.round(t * scale * b);
+        return {
+          dx,
+          offset: dx + dy * w,
+          bias: 0.0018 + t * 0.72,
+          soft: 1 / (0.006 + t * 0.37),
+        };
+      }),
+    );
+    for (let i = 0; i < depth.length; i++) {
+      const z = depth[i];
+      if (z === -Infinity) continue;
+      let shadow = 0;
+      const x = i % w;
+      for (const tap of taps) {
+        if (x + tap.dx < 0 || i + tap.offset < 0) continue;
+        const dz = depth[i + tap.offset] - z - tap.bias;
+        if (dz > 0) shadow += Math.min(1, dz * tap.soft);
+      }
+      if (shadow > 0) {
+        const f = 1 - (0.245 * shadow) / taps.length;
+        out[i * 4] *= f;
+        out[i * 4 + 1] *= f;
+        out[i * 4 + 2] *= f;
       }
     }
   }
