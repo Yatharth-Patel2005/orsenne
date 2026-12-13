@@ -19,6 +19,14 @@ test("catalogue matches names, fabric and colour within selected category", () =
   assert.equal(filterProducts("moss", "All").length, 4);
   assert.equal(filterProducts("", "All").length, products.length);
 });
+test("search combines attributes in any order and accepts unaccented names", () => {
+  const ids = (query: string, category = "All") =>
+    filterProducts(query, category).map((product) => product.id);
+  assert.deepEqual(ids("  ONYX   jacket  serein "), ["serein"]);
+  assert.deepEqual(ids("pique polo"), ["terre"]);
+  assert.deepEqual(ids("polo piqué", "Outerwear"), []);
+  assert.deepEqual(ids("   ", "Tops"), ids("", "Tops"));
+});
 test("bag combines exact variants and keeps distinct colours, sizes and print placements", () => {
   const item = { design: base(products[0]), qty: 1, size: "M" };
   const items = [

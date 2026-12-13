@@ -252,15 +252,19 @@ export function addItems(lines: Line[], items: Line[]) {
   }
   return result;
 }
+function searchText(value: string) {
+  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
 export function filterProducts(query: string, category: string) {
-  return products.filter(
-    (p) =>
-      (category === "All" || p.category === category) &&
-      [p.name, p.fabric, p.category, p.fit, ...p.colors]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.toLowerCase().trim()),
-  );
+  const words = searchText(query).split(/\s+/).filter(Boolean);
+  return products.filter((p) => {
+    if (category !== "All" && p.category !== category) return false;
+    const text = searchText(
+      [p.name, p.fabric, p.category, p.fit, ...p.colors].join(" "),
+    );
+    return words.every((word) => text.includes(word));
+  });
 }
 export function adjust(lines: Line[], index: number, delta: number) {
   return lines
