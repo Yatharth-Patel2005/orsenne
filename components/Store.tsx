@@ -53,6 +53,7 @@ const links = [
   ["studio", "Atelier"],
   ["showroom", "Fitting room"],
 ] as const;
+const categories = ["All", "Outerwear", "Tops", "Bottoms"];
 const path = (m: Mode, id: string) =>
   m === "home"
     ? "/"
@@ -113,6 +114,9 @@ export default function Store({ productId }: { productId?: string }) {
       const m =
         links.find(([key]) => key === v)?.[0] ?? (id ? "product" : "home");
       const picked = find(id ?? params.get("item") ?? "");
+      const categoryParam = params.get("category") ?? "All";
+      filter(m === "shop" && categories.includes(categoryParam) ? categoryParam : "All");
+      search(m === "shop" ? params.get("q") ?? "" : "");
       setMode(m);
       view(false);
       change(base(picked));
@@ -170,6 +174,16 @@ export default function Store({ productId }: { productId?: string }) {
     split(false);
     illuminate(0);
     recenter((n) => n + 1);
+  }
+  function updateFilters(nextQuery: string, nextCategory: string) {
+    search(nextQuery);
+    filter(nextCategory);
+    const url = new URL(location.href);
+    if (nextQuery) url.searchParams.set("q", nextQuery);
+    else url.searchParams.delete("q");
+    if (nextCategory !== "All") url.searchParams.set("category", nextCategory);
+    else url.searchParams.delete("category");
+    history.replaceState(history.state, "", url);
   }
   function fullscreen(value: boolean) {
     expand(value);
@@ -388,11 +402,11 @@ export default function Store({ productId }: { productId?: string }) {
           </h1>
           <div className="split filters">
             <div className="row">
-              {["All", "Outerwear", "Tops", "Bottoms"].map((c) => (
+              {categories.map((c) => (
                 <button
                   key={c}
                   aria-pressed={category === c}
-                  onClick={() => filter(c)}
+                  onClick={() => updateFilters(query, c)}
                 >
                   {c}
                 </button>
@@ -405,7 +419,7 @@ export default function Store({ productId }: { productId?: string }) {
                 placeholder="Search collection"
                 type="search"
                 value={query}
-                onChange={(e) => search(e.target.value)}
+                onChange={(e) => updateFilters(e.target.value, category)}
               />
             </label>
           </div>
@@ -423,10 +437,7 @@ export default function Store({ productId }: { productId?: string }) {
             <div className="empty">
               <p>No pieces match your search.</p>
               <button
-                onClick={() => {
-                  filter("All");
-                  search("");
-                }}
+                onClick={() => updateFilters("", "All")}
               >
                 Clear filters
               </button>
